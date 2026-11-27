@@ -78,7 +78,7 @@ nav a:hover{color:var(--ivory);background:var(--card)}
 .stage{position:relative;display:grid;place-items:center;min-height:clamp(320px,40vw,480px)}
 .stage .floor{position:absolute;bottom:8%;width:70%;height:40px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent)}
 .robot{width:min(100%,360px);height:auto;overflow:visible}
-.mood-chip{position:absolute;top:6%;right:4%;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 13px;font-size:14px;color:var(--ink2);box-shadow:0 14px 30px -18px #000}
+.mood-chip{position:absolute;z-index:5;top:0;right:0;white-space:nowrap;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 13px;font-size:14px;color:var(--ink2);box-shadow:0 14px 30px -18px #000}
 .mood-chip i{width:9px;height:9px;border-radius:50%;background:var(--sand)}
 .r-body{animation:bob 3.6s ease-in-out infinite}
 .r-arm{transform-box:view-box;transform-origin:172px 166px;animation:wave 2.8s ease-in-out infinite}
@@ -226,7 +226,7 @@ footer .brand img{width:26px;height:26px;border-radius:7px}
 @media (max-width:560px){
   .grid,.priv{grid-template-columns:minmax(0,1fr)}
   .dl{grid-template-columns:minmax(0,1fr)}
-  .mood-chip{top:2%;right:0}
+  .mood-chip{top:-4px;right:0;font-size:13px;padding:7px 11px}
   .bar .mini{padding:9px 12px;font-size:14px}
 }
 
