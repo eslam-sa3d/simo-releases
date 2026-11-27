@@ -1,4 +1,4 @@
-name: Build SIMO for Windows
+name: Build SIMO
 
 on:
   push:
@@ -18,7 +18,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     env:
       VERSION: 0.1.${{ github.run_number }}
@@ -64,22 +64,82 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SIMO-Windows-${{ env.VERSION }}
+          name: windows
           path: |
             out/SIMO-Setup.exe
             out/SIMO.msix
           if-no-files-found: error
 
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - name: Get the app source
+        uses: actions/checkout@v4
+        with:
+          repository: eslam-sa3d/Simo-mac
+          ref: ${{ inputs.ref || 'main' }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+
+      - name: Build SIMO.app (Apple silicon)
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project Simo.xcodeproj -scheme Simo -configuration Release \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            -skipPackagePluginValidation -skipMacroValidation \
+            build > build/xcodebuild.log 2>&1 || { grep -E "error:" build/xcodebuild.log | head -40; tail -40 build/xcodebuild.log; exit 1; }
+          APP=build/dd/Build/Products/Release/SIMO.app
+          codesign --force --deep --sign - --entitlements Simo/Simo.entitlements "$APP"
+          codesign --verify --deep --strict "$APP"
+
+      - name: Make SIMO.dmg
+        run: |
+          mkdir -p build/dmg out
+          cp -R build/dd/Build/Products/Release/SIMO.app build/dmg/
+          ln -s /Applications build/dmg/Applications
+          cat > "build/dmg/How to open SIMO.txt" <<'TXT'
+          How to open SIMO
+
+          1. Drag SIMO into Applications.
+          2. Open SIMO from Applications. macOS says it can't check it for malicious software. Click Done.
+          3. Open System Settings > Privacy & Security, scroll down, and click "Open Anyway" next to SIMO.
+          4. Open SIMO again and click "Open Anyway". You only do this once.
+
+          Needs a Mac with Apple silicon (M1 or newer) and macOS 14 or later.
+          TXT
+          sed -i '' 's/^          //' "build/dmg/How to open SIMO.txt"
+          hdiutil create -volname "SIMO" -srcfolder build/dmg -ov -format UDZO out/SIMO.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: out/SIMO.dmg
+          if-no-files-found: error
+
+  release:
+    needs: [windows, mac]
+    if: ${{ github.event_name == 'push' || inputs.publish }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
       - name: Publish the release
-        if: ${{ github.event_name == 'push' || inputs.publish }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: windows-v${{ env.VERSION }}
-          name: SIMO for Windows ${{ env.VERSION }}
+          tag_name: v0.1.${{ github.run_number }}
+          name: SIMO 0.1.${{ github.run_number }}
           make_latest: true
           body: |
-            **SIMO-Setup.exe**: install SIMO directly (Windows 10/11, 64-bit). If SmartScreen appears, choose More info › Run anyway.
+            **SIMO.dmg**: Mac with Apple silicon, macOS 14 or later. First time: see "How to open SIMO.txt" inside.
+            **SIMO-Setup.exe**: Windows 10/11, 64-bit. If SmartScreen appears, choose More info › Run anyway.
             **SIMO.msix**: the Microsoft Store package.
           files: |
+            out/SIMO.dmg
             out/SIMO-Setup.exe
             out/SIMO.msix
