@@ -12,7 +12,7 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || 'quuyldsbtnoorkhsjdtb' }}
     steps:
       - name: Get the backend source
         uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
       - name: Update the database
         working-directory: backend
         run: |
-          supabase link --project-ref "$PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
+          supabase link --project-ref "$PROJECT_REF"
           supabase db push -p "$SUPABASE_DB_PASSWORD" --include-all
 
       - name: Deploy the functions
