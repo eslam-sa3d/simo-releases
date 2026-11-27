@@ -123,7 +123,7 @@ jobs:
 
   release:
     needs: [windows, mac]
-    if: ${{ github.event_name == 'push' || inputs.publish }}
+    if: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')) || inputs.publish }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
