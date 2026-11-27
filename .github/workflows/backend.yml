@@ -1,0 +1,36 @@
+name: Deploy SIMO backend
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend.txt"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Get the backend source
+        uses: actions/checkout@v4
+        with:
+          repository: eslam-sa3d/Simo-mac
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Update the database
+        working-directory: backend
+        run: |
+          supabase link --project-ref "$PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
+          supabase db push -p "$SUPABASE_DB_PASSWORD" --include-all
+
+      - name: Deploy the AI function
+        working-directory: backend
+        run: supabase functions deploy ai --project-ref "$PROJECT_REF" --no-verify-jwt
