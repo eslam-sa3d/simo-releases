@@ -42,5 +42,5 @@ jobs:
       - name: Deploy the functions
         working-directory: backend
         run: |
-          supabase functions deploy ai --project-ref "$PROJECT_REF" --no-verify-jwt
-          supabase functions deploy admin --project-ref "$PROJECT_REF" --no-verify-jwt
+          supabase functions deploy ai --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+          supabase functions deploy admin --project-ref "$PROJECT_REF" --no-verify-jwt --yes
