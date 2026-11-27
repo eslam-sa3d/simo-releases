@@ -39,6 +39,14 @@ jobs:
             [ "$code" -lt 300 ] || exit 1
           done
 
+      - name: Auth settings (email confirmation off for now)
+        run: |
+          code=$(curl -sS -o /tmp/a.json -w "%{http_code}" -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            --data '{"mailer_autoconfirm": true, "site_url": "https://simo.marrin.app", "uri_allow_list": "https://simo.marrin.app/**,simo://auth-callback,http://127.0.0.1:*/callback"}')
+          echo "HTTP $code"; head -c 300 /tmp/a.json; echo
+          [ "$code" -lt 300 ] || echo "::warning::Couldn't change auth settings with this token"
+
       - name: Deploy the functions
         working-directory: backend
         run: |
