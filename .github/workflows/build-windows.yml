@@ -1,0 +1,85 @@
+name: Build SIMO for Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ["build.txt", ".github/workflows/**"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit of the app to build"
+        default: main
+      publish:
+        description: "Publish a release with the installers"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VERSION: 0.1.${{ github.run_number }}
+      MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME || 'streamline-studio.SIMOAssistant' }}
+      MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER || 'CN=5335C15E-F416-4F31-8FD9-1DC76899E4FB' }}
+      MSIX_PUBLISHER_DISPLAY: ${{ vars.MSIX_PUBLISHER_DISPLAY || 'streamline-studio' }}
+      STORE_NAME: ${{ vars.STORE_NAME || 'SIMO Assistant' }}
+    steps:
+      - name: Get the app source
+        uses: actions/checkout@v4
+        with:
+          repository: eslam-sa3d/Simo-mac
+          ref: ${{ inputs.ref || 'main' }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish the app
+        shell: pwsh
+        run: |
+          dotnet publish windows/Simo.Windows/Simo.Windows.csproj -c Release -r win-x64 --self-contained true `
+            -p:Version=$env:VERSION -o out/app
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem out/app | Select-Object -First 40 | Format-Table Name, Length
+
+      - name: Build the installer (SIMO-Setup.exe)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$env:VERSION" "/DSourceDir=$pwd\out\app" windows/installer/SIMO.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Build the Microsoft Store package (SIMO.msix)
+        shell: pwsh
+        run: |
+          ./windows/packaging/build-msix.ps1 -AppDir out/app -Version $env:VERSION -OutFile "$pwd\out\SIMO.msix" `
+            -IdentityName $env:MSIX_IDENTITY_NAME -Publisher $env:MSIX_PUBLISHER `
+            -PublisherDisplay $env:MSIX_PUBLISHER_DISPLAY -StoreName $env:STORE_NAME
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SIMO-Windows-${{ env.VERSION }}
+          path: |
+            out/SIMO-Setup.exe
+            out/SIMO.msix
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-v${{ env.VERSION }}
+          name: SIMO for Windows ${{ env.VERSION }}
+          make_latest: true
+          body: |
+            **SIMO-Setup.exe**: install SIMO directly (Windows 10/11, 64-bit). If SmartScreen appears, choose More info › Run anyway.
+            **SIMO.msix**: the Microsoft Store package.
+          files: |
+            out/SIMO-Setup.exe
+            out/SIMO.msix
