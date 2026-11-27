@@ -90,7 +90,7 @@ jobs:
           mkdir -p build
           xcodebuild -project Simo.xcodeproj -scheme Simo -configuration Release \
             -destination 'platform=macOS,arch=arm64' -derivedDataPath build/dd \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=0.1.${{ github.run_number }} \
             -skipPackagePluginValidation -skipMacroValidation \
             build > build/xcodebuild.log 2>&1 || { grep -E "error:" build/xcodebuild.log | head -40; tail -40 build/xcodebuild.log; exit 1; }
           APP=build/dd/Build/Products/Release/SIMO.app
