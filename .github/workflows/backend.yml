@@ -31,6 +31,8 @@ jobs:
           supabase link --project-ref "$PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
           supabase db push -p "$SUPABASE_DB_PASSWORD" --include-all
 
-      - name: Deploy the AI function
+      - name: Deploy the functions
         working-directory: backend
-        run: supabase functions deploy ai --project-ref "$PROJECT_REF" --no-verify-jwt
+        run: |
+          supabase functions deploy ai --project-ref "$PROJECT_REF" --no-verify-jwt
+          supabase functions deploy admin --project-ref "$PROJECT_REF" --no-verify-jwt

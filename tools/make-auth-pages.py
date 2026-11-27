@@ -68,3 +68,9 @@ f.addEventListener('submit', async e => {
 open("docs/verified.html", "w").write(VERIFIED)
 open("docs/reset.html", "w").write(RESET)
 print("ok")
+
+import os
+os.makedirs("docs/admin", exist_ok=True)
+tpl = open("tools/admin.template.html").read()
+open("docs/admin/index.html", "w").write(tpl.replace("__SUPABASE_URL__", url).replace("__SUPABASE_ANON_KEY__", anon))
+print("admin ok")

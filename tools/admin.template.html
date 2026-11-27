@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SIMO Admin</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+:root{--clay:#D97757;--clay2:#E38A6C;--soft:#F5D5C5;--dark:#3A2620;--bg:#141413;--panel:#1A1918;--card:#201F1D;--hover:#262522;--line:#2E2C29;--ink:#FAF9F5;--ink2:#D4D1C7;--muted:#A8A59C;--ok:#9FD3A8;--bad:#E5787A;--sand:#E8B04B}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+/* Sign in */
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.box{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:30px 26px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:3px}
+.brand img{width:34px;height:34px;border-radius:9px}
+.brand small{letter-spacing:0;color:var(--muted);font-weight:500}
+label{display:block;color:var(--muted);font-size:12px;margin:12px 0 5px}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--clay)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--clay);background:var(--hover)}
+.btn.primary{background:var(--clay);border-color:var(--clay);color:#141413;font-weight:600}
+.btn.primary:hover{background:var(--clay2)}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:default}
+.msg{min-height:20px;margin-top:10px;color:var(--muted);font-size:13px}.err{color:var(--bad)}
+/* App */
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;background:rgba(20,20,19,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .right{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+main{max-width:1280px;margin:0 auto;padding:22px 24px 60px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font-size:24px;margin-top:2px}
+.kpi span{color:var(--muted);font-size:12px}
+.kpi em{font-style:normal;color:var(--muted);font-size:12px}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{margin:0 0 10px;font-size:14px}
+.chart svg{width:100%;height:190px;display:block}
+.legend{display:flex;gap:14px;color:var(--muted);font-size:12px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.top li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.top{list-style:none;margin:0;padding:0}.top li:last-child{border:0}
+.tools{display:flex;gap:8px;align-items:center;margin:20px 0 10px;flex-wrap:wrap}
+.tools input{max-width:320px}.tools select{width:auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:8px 12px;cursor:pointer;color:var(--ink2)}
+.seg button.on{background:var(--dark);color:var(--soft)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--muted);font-weight:500;font-size:12px;cursor:pointer;user-select:none;background:var(--panel)}
+th.num,td.num{text-align:right}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--hover)}
+tbody tr:last-child td{border-bottom:0}
+.who b{display:block;font-weight:600}.who span{color:var(--muted);font-size:12px}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:var(--line);color:var(--ink2)}
+.pill.paused{background:#3a2224;color:var(--bad)}.pill.admin{background:var(--dark);color:var(--soft)}
+.bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--clay)}
+.bar i.over{background:var(--bad)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+/* Drawer */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:10;overflow:auto;padding:22px}
+#drawer h2{margin:0;font-size:20px}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0;color:var(--ink2);font-size:13px}
+.meta span{color:var(--muted)}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.presets button{padding:4px 9px;font-size:12px}
+.switch{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.switch input{width:auto}
+.actions{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:360px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+@media (max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}.row{grid-template-columns:1fr}.hide-sm{display:none}}
+@media (max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}main{padding:16px}header{padding:12px 16px}#me{display:none}}
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form class="box" id="loginForm">
+    <div class="brand"><img src="/icon-192.png" alt="">SIMO <small>Admin</small></div>
+    <p style="color:var(--muted);margin:14px 0 4px">Sign in with your SIMO admin account.</p>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn primary" style="width:100%;margin-top:16px" id="loginBtn">Sign in</button>
+    <div class="msg" id="loginMsg"></div>
+  </form>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <div class="brand"><img src="/icon-192.png" alt="">SIMO <small>Admin</small></div>
+    <div class="right"><span id="me"></span><button class="btn" id="refresh">Refresh</button><button class="btn" id="logout">Sign out</button></div>
+  </header>
+  <main>
+    <div class="kpis">
+      <div class="kpi"><span>Users</span><b id="kUsers">–</b><em id="kNew"></em></div>
+      <div class="kpi"><span>Active this month</span><b id="kActive">–</b><em id="kWeek"></em></div>
+      <div class="kpi"><span>Requests this month</span><b id="kReq">–</b><em>notes, answers, drafts</em></div>
+      <div class="kpi"><span>AI tokens this month</span><b id="kTok">–</b><em id="kTokSplit"></em></div>
+      <div class="kpi"><span>Estimated AI cost</span><b id="kCost">–</b><em><a href="#" id="editPrice" style="color:var(--clay)">set prices</a></em></div>
+      <div class="kpi"><span>Paused accounts</span><b id="kPaused">–</b><em>can't write notes</em></div>
+    </div>
+    <div class="row">
+      <div class="card chart"><h3>Last 30 days</h3><div id="chart"></div>
+        <div class="legend"><span><i style="background:var(--clay)"></i>AI tokens</span><span><i style="background:var(--sand)"></i>Active users</span></div></div>
+      <div class="card"><h3>Top users this month</h3><ul class="top" id="top"></ul></div>
+    </div>
+
+    <div class="tools">
+      <input id="q" placeholder="Search name or email" type="search">
+      <div class="seg" id="filter">
+        <button data-f="all" class="on">All</button><button data-f="active">Active</button><button data-f="near">Near limit</button><button data-f="paused">Paused</button><button data-f="admin">Admins</button>
+      </div>
+      <span style="flex:1"></span>
+      <button class="btn" id="csv">Export CSV</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th data-s="name">User</th><th data-s="plan" class="hide-sm">Plan</th><th data-s="provider" class="hide-sm">Sign-in</th>
+        <th data-s="created_at" class="hide-sm">Joined</th><th data-s="last_seen_at">Last seen</th>
+        <th data-s="requests" class="num">Requests</th><th data-s="tokens">This month's allowance</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+</section>
+
+<div id="scrim" class="hidden"></div>
+<aside id="drawer" class="hidden"></aside>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script>
+const SUPABASE_URL = "__SUPABASE_URL__", ANON_KEY = "__SUPABASE_ANON_KEY__";
+const $ = s => document.querySelector(s);
+const fmt = n => Number(n).toLocaleString('en-US');
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ago = d => { if (!d) return 'never'; const s = (Date.now() - Date.parse(d)) / 1000;
+  return s < 90 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : s < 86400 * 30 ? Math.round(s / 86400) + ' d ago' : new Date(d).toLocaleDateString(); };
+
+// ---- Session (kept for this browser tab only) ----
+let session = JSON.parse(sessionStorage.getItem('simoAdmin') || 'null');
+function saveSession(s) { session = s; s ? sessionStorage.setItem('simoAdmin', JSON.stringify(s)) : sessionStorage.removeItem('simoAdmin'); }
+
+async function auth(path, body) {
+  const r = await fetch(SUPABASE_URL + '/auth/v1' + path, { method: 'POST', headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_code === 'invalid_credentials' ? 'Wrong email or password.' : (j.msg || j.error_description || 'Sign-in failed.'));
+  return { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+}
+async function token() {
+  if (!session) throw new Error('signed out');
+  if (session.exp - Date.now() > 120000) return session.access;
+  try { saveSession(await auth('/token?grant_type=refresh_token', { refresh_token: session.refresh })); return session.access; }
+  catch { saveSession(null); showLogin('Your session ended. Sign in again.'); throw new Error('signed out'); }
+}
+async function api(method, body, query = '') {
+  const r = await fetch(SUPABASE_URL + '/functions/v1/admin' + query, {
+    method, headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) { saveSession(null); showLogin(j.error || 'Not allowed.'); throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+  return j;
+}
+
+function showLogin(msg) { $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#loginMsg').textContent = msg || ''; $('#loginMsg').className = 'msg' + (msg ? ' err' : ''); }
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#loginBtn').disabled = true; $('#loginMsg').textContent = 'Signing in…'; $('#loginMsg').className = 'msg';
+  try { saveSession(await auth('/token?grant_type=password', { email: $('#em').value.trim(), password: $('#pw').value })); $('#pw').value = ''; await load(); }
+  catch (err) { if (err.message !== 'signed out') { $('#loginMsg').textContent = err.message; $('#loginMsg').className = 'msg err'; } }
+  $('#loginBtn').disabled = false;
+});
+$('#logout').onclick = async () => {
+  try { await fetch(SUPABASE_URL + '/auth/v1/logout', { method: 'POST', headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + session.access } }); } catch {}
+  saveSession(null); showLogin();
+};
+
+// ---- Data ----
+let data = null, filter = 'all', sortKey = 'last_seen_at', sortDir = -1;
+const prices = JSON.parse(localStorage.getItem('simoPrices') || '{"in":3,"out":15}');
+const tokensOf = u => Number(u.input_tokens) + Number(u.output_tokens);
+const cost = (i, o) => i / 1e6 * prices.in + o / 1e6 * prices.out;
+
+async function load() {
+  const d = await api('GET', null, '?days=30');
+  data = d;
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#me').textContent = d.me;
+  render();
+}
+$('#refresh').onclick = () => load().catch(e => alert(e.message));
+
+function render() {
+  const t = data.totals;
+  $('#kUsers').textContent = fmt(t.users); $('#kNew').textContent = '+' + fmt(t.newThisMonth) + ' this month';
+  $('#kActive').textContent = fmt(t.activeThisMonth); $('#kWeek').textContent = fmt(t.activeThisWeek) + ' seen this week';
+  $('#kReq').textContent = fmt(t.requests);
+  $('#kTok').textContent = short(t.inputTokens + t.outputTokens); $('#kTokSplit').textContent = short(t.inputTokens) + ' in · ' + short(t.outputTokens) + ' out';
+  $('#kCost').textContent = '$' + cost(t.inputTokens, t.outputTokens).toFixed(2);
+  $('#kPaused').textContent = fmt(t.disabled);
+  drawChart(data.daily);
+  const top = [...data.users].sort((a, b) => tokensOf(b) - tokensOf(a)).filter(u => tokensOf(u) > 0).slice(0, 6);
+  $('#top').innerHTML = top.length ? top.map(u => `<li><span>${esc(u.full_name || u.email)}</span><span style="color:var(--muted)">${short(tokensOf(u))} · $${cost(u.input_tokens, u.output_tokens).toFixed(2)}</span></li>`).join('')
+    : '<li style="color:var(--muted)">No usage yet this month.</li>';
+  renderRows();
+}
+
+function drawChart(days) {
+  const W = 700, H = 190, P = 24, n = days.length || 1, bw = (W - P * 2) / n;
+  const tok = days.map(d => Number(d.input_tokens) + Number(d.output_tokens));
+  const act = days.map(d => Number(d.active_users));
+  const mt = Math.max(1, ...tok), ma = Math.max(1, ...act);
+  let bars = '', pts = [], labels = '';
+  days.forEach((d, i) => {
+    const h = (tok[i] / mt) * (H - P * 2);
+    bars += `<rect x="${P + i * bw + 2}" y="${H - P - h}" width="${Math.max(2, bw - 4)}" height="${h}" rx="3" fill="#D97757" opacity=".85"><title>${d.day}: ${fmt(tok[i])} tokens, ${act[i]} active</title></rect>`;
+    pts.push(`${P + i * bw + bw / 2},${H - P - (act[i] / ma) * (H - P * 2)}`);
+    if ((i % 7 === 0 && i < n - 4) || i === n - 1) labels += `<text x="${P + i * bw + bw / 2}" y="${H - 6}" fill="#A8A59C" font-size="10" text-anchor="middle">${String(d.day).slice(5)}</text>`;
+  });
+  $('#chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="${P}" x2="${W - P}" y1="${H - P}" y2="${H - P}" stroke="#2E2C29"/>${bars}<polyline points="${pts.join(' ')}" fill="none" stroke="#E8B04B" stroke-width="2"/>${labels}</svg>`;
+}
+
+function visible() {
+  const q = $('#q').value.trim().toLowerCase();
+  return data.users.filter(u => {
+    if (q && !((u.email || '') + ' ' + (u.full_name || '')).toLowerCase().includes(q)) return false;
+    if (filter === 'active') return Number(u.requests) > 0;
+    if (filter === 'paused') return u.disabled;
+    if (filter === 'admin') return u.is_admin;
+    if (filter === 'near') return u.monthly_token_limit > 0 && tokensOf(u) / u.monthly_token_limit >= 0.8;
+    return true;
+  }).sort((a, b) => {
+    const v = u => sortKey === 'tokens' ? tokensOf(u) : sortKey === 'name' ? (u.full_name || u.email || '').toLowerCase()
+      : sortKey === 'requests' ? Number(u.requests) : (u[sortKey] || '');
+    return v(a) > v(b) ? sortDir : v(a) < v(b) ? -sortDir : 0;
+  });
+}
+
+function renderRows() {
+  const list = visible();
+  $('#rows').innerHTML = list.length ? list.map(u => {
+    const used = tokensOf(u), lim = u.monthly_token_limit, pct = lim > 0 ? Math.min(100, used / lim * 100) : 100;
+    return `<tr data-id="${u.id}">
+      <td class="who"><b>${esc(u.full_name || '—')} ${u.is_admin ? '<span class="pill admin">admin</span>' : ''} ${u.disabled ? '<span class="pill paused">paused</span>' : ''}</b><span>${esc(u.email)}</span></td>
+      <td class="hide-sm"><span class="pill">${esc(u.plan)}</span></td>
+      <td class="hide-sm">${esc(u.provider)}</td>
+      <td class="hide-sm">${new Date(u.created_at).toLocaleDateString()}</td>
+      <td>${ago(u.last_seen_at)}</td>
+      <td class="num">${fmt(u.requests)}</td>
+      <td><div class="bar"><i class="${pct >= 100 ? 'over' : ''}" style="width:${pct}%"></i></div><span style="color:var(--muted);font-size:12px">${short(used)} of ${lim > 0 ? short(lim) : '0'}</span></td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="empty">No users match.</td></tr>`;
+}
+$('#rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) openUser(tr.dataset.id); });
+$('#q').addEventListener('input', renderRows);
+$('#filter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  filter = b.dataset.f; [...$('#filter').children].forEach(x => x.classList.toggle('on', x === b)); renderRows(); });
+document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { const k = th.dataset.s; sortDir = sortKey === k ? -sortDir : -1; sortKey = k; renderRows(); });
+
+// ---- User drawer ----
+function closeDrawer() { $('#drawer').classList.add('hidden'); $('#scrim').classList.add('hidden'); }
+$('#scrim').onclick = closeDrawer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+
+function openUser(id) {
+  const u = data.users.find(x => x.id === id); if (!u) return;
+  const used = tokensOf(u);
+  $('#drawer').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
+      <div><h2>${esc(u.full_name || u.email)}</h2><div style="color:var(--muted)">${esc(u.email)}</div></div>
+      <button class="btn" id="dClose">Close</button></div>
+    <div class="meta">
+      <span>Joined</span><div>${new Date(u.created_at).toLocaleString()}</div>
+      <span>Last seen</span><div>${ago(u.last_seen_at)}</div>
+      <span>Signs in with</span><div>${esc(u.provider)}</div>
+      <span>This month</span><div>${fmt(u.requests)} requests · ${fmt(used)} tokens · $${cost(u.input_tokens, u.output_tokens).toFixed(2)}</div>
+    </div>
+    <label>Plan</label>
+    <select id="dPlan">${['free', 'trial', 'pro', 'team', 'vip'].concat(['free', 'trial', 'pro', 'team', 'vip'].includes(u.plan) ? [] : [u.plan]).map(p => `<option ${p === u.plan ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+    <label>Monthly allowance (AI tokens)</label>
+    <input id="dLimit" type="number" min="0" step="100000" value="${u.monthly_token_limit}">
+    <div class="presets">${[[0, 'None'], [500000, '500K'], [1500000, '1.5M'], [5000000, '5M'], [20000000, '20M']].map(([v, t]) => `<button class="btn" data-v="${v}">${t}</button>`).join('')}</div>
+    <div style="color:var(--muted);font-size:12px;margin-top:6px">About 25–40K tokens per hour of meeting. Resets on the 1st of each month.</div>
+    <label>Notes (only admins see these)</label>
+    <textarea id="dNotes" rows="3">${esc(u.notes || '')}</textarea>
+    <div class="switch"><div><b>Paused</b><div style="color:var(--muted);font-size:12px">Can sign in, but can't write notes.</div></div><input type="checkbox" id="dPaused" ${u.disabled ? 'checked' : ''}></div>
+    <div class="switch"><div><b>Admin</b><div style="color:var(--muted);font-size:12px">Can open this dashboard and manage users.</div></div><input type="checkbox" id="dAdmin" ${u.is_admin ? 'checked' : ''}></div>
+    <div class="actions"><button class="btn primary" id="dSave">Save changes</button><button class="btn danger" id="dDelete">Delete user</button></div>
+    <div class="msg" id="dMsg"></div>`;
+  $('#drawer').classList.remove('hidden'); $('#scrim').classList.remove('hidden');
+  $('#dClose').onclick = closeDrawer;
+  $('#drawer').querySelectorAll('.presets button').forEach(b => b.onclick = () => $('#dLimit').value = b.dataset.v);
+  $('#dSave').onclick = async () => {
+    $('#dSave').disabled = true; $('#dMsg').textContent = 'Saving…'; $('#dMsg').className = 'msg';
+    try {
+      await api('PATCH', { id, plan: $('#dPlan').value, monthly_token_limit: Number($('#dLimit').value), notes: $('#dNotes').value,
+                            disabled: $('#dPaused').checked, is_admin: $('#dAdmin').checked });
+      await load(); closeDrawer();
+    } catch (e) { $('#dMsg').textContent = e.message; $('#dMsg').className = 'msg err'; $('#dSave').disabled = false; }
+  };
+  $('#dDelete').onclick = () => confirmDelete(u);
+}
+
+function confirmDelete(u) {
+  $('#dlgForm').innerHTML = `<h3 style="margin-top:0">Delete ${esc(u.email)}?</h3>
+    <p style="color:var(--muted)">This removes the account and its usage history. Their meetings stay on their own computer. This can't be undone.</p>
+    <label>Type the email to confirm</label><input id="cEmail" autocomplete="off">
+    <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn danger" id="cGo" value="go" disabled>Delete</button></div>`;
+  $('#cEmail').oninput = () => $('#cGo').disabled = $('#cEmail').value.trim().toLowerCase() !== (u.email || '').toLowerCase();
+  $('#dlg').onclose = async () => {
+    if ($('#dlg').returnValue !== 'go') return;
+    try { await api('DELETE', { id: u.id }); await load(); closeDrawer(); } catch (e) { alert(e.message); }
+  };
+  $('#dlg').showModal();
+}
+
+// ---- Prices and export ----
+$('#editPrice').onclick = e => { e.preventDefault();
+  $('#dlgForm').innerHTML = `<h3 style="margin-top:0">AI prices (USD per million tokens)</h3>
+    <p style="color:var(--muted)">Used only for the cost estimate. Check your AI provider's price list for the model the server uses.</p>
+    <label>Input</label><input id="pIn" type="number" step="0.01" value="${prices.in}">
+    <label>Output</label><input id="pOut" type="number" step="0.01" value="${prices.out}">
+    <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="ok">Save</button></div>`;
+  $('#dlg').onclose = () => { if ($('#dlg').returnValue !== 'ok') return;
+    prices.in = Number($('#pIn').value) || 0; prices.out = Number($('#pOut').value) || 0;
+    localStorage.setItem('simoPrices', JSON.stringify(prices)); render(); };
+  $('#dlg').showModal();
+};
+$('#csv').onclick = () => {
+  const cols = ['email', 'full_name', 'plan', 'provider', 'created_at', 'last_seen_at', 'requests', 'input_tokens', 'output_tokens', 'monthly_token_limit', 'disabled', 'is_admin'];
+  const lines = [cols.join(',')].concat(visible().map(u => cols.map(c => '"' + String(u[c] ?? '').replace(/"/g, '""') + '"').join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+  a.download = 'simo-users-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+};
+
+if (session) load().catch(() => {}); else showLogin();
+</script>
+</body>
+</html>
