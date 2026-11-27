@@ -46,6 +46,10 @@ jobs:
             -p:Version=$env:VERSION -o out/app
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-ChildItem out/app | Select-Object -First 40 | Format-Table Name, Length
+          # The on-device AI needs its native files, one folder per CPU type.
+          $ai = Get-ChildItem out/app/runtimes/win-x64/native -Recurse -Filter llama.dll -ErrorAction SilentlyContinue
+          $ai | ForEach-Object { Write-Host "AI runtime: $($_.FullName)" }
+          if (-not $ai) { Write-Error "On-device AI runtime files are missing"; exit 1 }
 
       - name: Build the installer (SIMO-Setup.exe)
         shell: pwsh
