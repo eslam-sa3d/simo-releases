@@ -94,7 +94,18 @@ jobs:
             -skipPackagePluginValidation -skipMacroValidation \
             build > build/xcodebuild.log 2>&1 || { grep -E "error:" build/xcodebuild.log | head -40; tail -40 build/xcodebuild.log; exit 1; }
           APP=build/dd/Build/Products/Release/SIMO.app
-          codesign --force --deep --sign - --entitlements Simo/Simo.entitlements "$APP"
+          # Sign with the same identity every build, so macOS keeps SIMO's permissions after updates.
+          KC=$RUNNER_TEMP/simo.keychain-db
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings "$KC"
+          security unlock-keychain -p ci "$KC"
+          security import signing/simo-signing.p12 -k "$KC" -P simo-build -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC" >/dev/null
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain signing/cert.pem
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          ENT=""; [ -f Simo/Simo.entitlements ] && ENT="--entitlements Simo/Simo.entitlements"
+          codesign --force --deep --timestamp=none --keychain "$KC" --sign "SIMO Build Signing" $ENT "$APP"
+          codesign -dvv "$APP" 2>&1 | grep -E "Authority|Identifier" || true
           codesign --verify --deep --strict "$APP"
 
       - name: Make SIMO.dmg
