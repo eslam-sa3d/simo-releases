@@ -91,6 +91,17 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <button class="btn primary" style="width:100%;margin-top:16px" id="loginBtn">Sign in</button>
     <div class="msg" id="loginMsg"></div>
   </form>
+  <form class="box hidden" id="mfaForm">
+    <div class="brand"><img src="/icon-192.png" alt="">SIMO <small>Admin</small></div>
+    <p style="color:var(--muted);margin:14px 0 4px" id="mfaIntro">Enter the 6-digit code from your authenticator app.</p>
+    <div id="mfaSetup" class="hidden" style="text-align:center;margin:10px 0">
+      <img id="mfaQr" alt="QR code" style="width:180px;height:180px;background:#fff;border-radius:10px;padding:8px">
+      <div style="color:var(--muted);font-size:12px;margin-top:6px">Or enter this key: <code id="mfaSecret" style="user-select:all"></code></div>
+    </div>
+    <label for="mfaCode">Code</label><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+    <button class="btn primary" style="width:100%;margin-top:16px" id="mfaBtn">Verify</button>
+    <div class="msg" id="mfaMsg"></div>
+  </form>
 </section>
 
 <section id="app" class="hidden">
@@ -111,6 +122,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <div class="card chart"><h3>Last 30 days</h3><div id="chart"></div>
         <div class="legend"><span><i style="background:var(--clay)"></i>AI tokens</span><span><i style="background:var(--sand)"></i>Active users</span></div></div>
       <div class="card"><h3>Top users this month</h3><ul class="top" id="top"></ul></div>
+    </div>
+    <div class="row">
+      <div class="card"><h3>App activity, last 30 days</h3><ul class="top" id="activity"></ul></div>
+      <div class="card"><h3>Recent crashes</h3><ul class="top" id="crashes"></ul></div>
     </div>
 
     <div class="tools">
@@ -166,12 +181,55 @@ async function api(method, body, query = '') {
     method, headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 403 && j.code === 'mfa') { await startMfa(); throw new Error('signed out'); }
   if (r.status === 401 || r.status === 403) { saveSession(null); showLogin(j.error || 'Not allowed.'); throw new Error(j.error); }
   if (!r.ok) throw new Error(j.error || 'Something went wrong.');
   return j;
 }
 
-function showLogin(msg) { $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#loginMsg').textContent = msg || ''; $('#loginMsg').className = 'msg' + (msg ? ' err' : ''); }
+// ---- Two-step sign-in (an authenticator app code), required for admins ----
+let mfa = null; // { factorId, challengeId }
+async function authUser(method, path, body) {
+  const r = await fetch(SUPABASE_URL + '/auth/v1' + path, { method, headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + session.access, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.msg || j.message || j.error_description || 'Two-step sign-in failed.');
+  return j;
+}
+async function startMfa() {
+  $('#loginForm').classList.add('hidden'); $('#mfaForm').classList.remove('hidden'); $('#mfaMsg').textContent = ''; $('#mfaCode').value = '';
+  const user = await authUser('GET', '/user');
+  const factors = (user.factors || []).filter(f => f.factor_type === 'totp');
+  let factor = factors.find(f => f.status === 'verified');
+  if (!factor) {
+    for (const f of factors) await authUser('DELETE', '/factors/' + f.id).catch(() => {});
+    const e = await authUser('POST', '/factors', { factor_type: 'totp', friendly_name: 'SIMO admin ' + Date.now() });
+    factor = { id: e.id };
+    $('#mfaIntro').textContent = 'Admins need two-step sign-in. Scan this with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password), then enter the code.';
+    $('#mfaQr').src = e.totp.qr_code; $('#mfaSecret').textContent = e.totp.secret; $('#mfaSetup').classList.remove('hidden');
+  } else {
+    $('#mfaIntro').textContent = 'Enter the 6-digit code from your authenticator app.'; $('#mfaSetup').classList.add('hidden');
+  }
+  const c = await authUser('POST', '/factors/' + factor.id + '/challenge', {});
+  mfa = { factorId: factor.id, challengeId: c.id };
+  $('#mfaCode').focus();
+}
+$('#mfaForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#mfaBtn').disabled = true; $('#mfaMsg').textContent = 'Checking…'; $('#mfaMsg').className = 'msg';
+  try {
+    const j = await authUser('POST', '/factors/' + mfa.factorId + '/verify', { challenge_id: mfa.challengeId, code: $('#mfaCode').value.trim() });
+    saveSession({ access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 });
+    $('#mfaForm').classList.add('hidden'); $('#loginForm').classList.remove('hidden');
+    await load();
+  } catch (err) {
+    if (err.message !== 'signed out') {
+      $('#mfaMsg').textContent = err.message; $('#mfaMsg').className = 'msg err';
+      try { const c = await authUser('POST', '/factors/' + mfa.factorId + '/challenge', {}); mfa.challengeId = c.id; } catch {}
+    }
+  }
+  $('#mfaBtn').disabled = false;
+});
+
+function showLogin(msg) { $('#mfaForm').classList.add('hidden'); $('#loginForm').classList.remove('hidden'); $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#loginMsg').textContent = msg || ''; $('#loginMsg').className = 'msg' + (msg ? ' err' : ''); }
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('#loginBtn').disabled = true; $('#loginMsg').textContent = 'Signing in…'; $('#loginMsg').className = 'msg';
   try { saveSession(await auth('/token?grant_type=password', { email: $('#em').value.trim(), password: $('#pw').value })); $('#pw').value = ''; await load(); }
@@ -198,7 +256,18 @@ async function load() {
 }
 $('#refresh').onclick = () => load().catch(e => alert(e.message));
 
+const EVENT_NAMES = { app_open: 'Opened the app', onboarding_done: 'Finished setup', meeting_started: 'Started a meeting',
+  summary_done: 'Got a summary', summary_failed: 'Summary failed', engine_local: 'Chose on-device AI', engine_cloud: 'Chose cloud AI' };
+function renderActivity() {
+  const act = Object.fromEntries((data.activity || []).map(a => [a.name, a]));
+  $('#activity').innerHTML = Object.keys(EVENT_NAMES).map(k => `<li><span>${EVENT_NAMES[k]}</span><span style="color:var(--muted)">${fmt(act[k]?.installs || 0)} installs · ${fmt(act[k]?.total || 0)} times</span></li>`).join('');
+  const crashes = data.crashes || [];
+  $('#crashes').innerHTML = crashes.length ? crashes.map(c => `<li title="${esc(c.message)}"><span>${esc(c.kind)}</span><span style="color:var(--muted)">${esc(c.platform)} ${esc(c.app_version)} · ${ago(c.created_at)}</span></li>`).join('')
+    : '<li style="color:var(--muted)">No crashes reported.</li>';
+}
+
 function render() {
+  renderActivity();
   const t = data.totals;
   $('#kUsers').textContent = fmt(t.users); $('#kNew').textContent = '+' + fmt(t.newThisMonth) + ' this month';
   $('#kActive').textContent = fmt(t.activeThisMonth); $('#kWeek').textContent = fmt(t.activeThisWeek) + ' seen this week';

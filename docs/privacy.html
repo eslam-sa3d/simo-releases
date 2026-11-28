@@ -28,43 +28,51 @@
 <main>
   <a class="back" href="/">← SIMO</a>
   <h1>Privacy Policy</h1>
-  <p class="muted">SIMO by Streamline Studio · Last updated 27 November 2026</p>
+  <p class="muted">SIMO by Streamline Studio · Last updated 28 November 2026</p>
 
-  <div class="box">In short: SIMO records and transcribes meetings on your own computer. Nothing is sent to Streamline Studio. Transcripts go only to the AI provider whose account key you connect, and only to write your summaries and answers.</div>
+  <div class="box">In short: SIMO records and transcribes meetings on your own computer, and audio never leaves it. Summaries are written either on your computer (free, nothing is sent) or in the cloud, which you choose. In cloud mode, the meeting's text is sent to write your notes and is not kept by us. SIMO also sends anonymous crash reports and usage counts, which you can turn off.</div>
 
   <h2>What SIMO does</h2>
   <p>SIMO is a desktop app for Mac and Windows that takes meeting notes. When you ask it to (or, if you turn this on, when a call starts), it records your computer's sound and your microphone, turns speech into text on your computer, and writes summaries, decisions and action items.</p>
 
-  <h2>Audio</h2>
+  <h2>Audio and video</h2>
   <ul>
     <li>Audio is captured only while SIMO is taking notes. You can see this in the app, and you can stop it at any time.</li>
-    <li>Speech is turned into text on your computer with an on-device speech model. Audio is not uploaded anywhere.</li>
-    <li>Audio is not kept after it has been transcribed.</li>
+    <li>Speech is turned into text on your computer with an on-device speech model. Audio is never uploaded.</li>
+    <li>Audio is deleted after it has been transcribed, unless you choose to record video of the meeting. A video recording, with its sound, is saved on your computer only, and you can delete it in the app.</li>
   </ul>
+
+  <h2>Telling the people in your meeting</h2>
+  <p>In many places, including Saudi Arabia (Personal Data Protection Law) and the European Union (GDPR), you need to tell people, and sometimes get their agreement, before recording them. You are responsible for this. SIMO's "Tell attendees" button copies a short message in English and Arabic that you can paste into the meeting chat.</p>
 
   <h2>Transcripts, notes and tasks</h2>
+  <p>Transcripts, summaries, your typed notes and tasks are saved on your computer only, in SIMO's own data folder. You can delete any meeting in the app. Uninstalling SIMO offers to delete all of its data.</p>
+
+  <h2>How summaries are written</h2>
+  <p>You choose one of these in SIMO's settings:</p>
   <ul>
-    <li>Transcripts, summaries, your typed notes and tasks are saved on your computer only, in SIMO's own data folder.</li>
-    <li>You can delete any meeting in the app. Uninstalling SIMO offers to delete all of its data.</li>
+    <li><b>On this computer.</b> An AI model runs on your computer (Apple's on-device model on Mac, a downloaded open model on Windows). Nothing is sent anywhere.</li>
+    <li><b>SIMO account.</b> The meeting's text (transcript, your notes, the title and attendee names) is sent over an encrypted connection to SIMO's server, which passes it to our AI provider, Anthropic, to write the summary or answer. Neither we nor the server keep the text: we store only how much AI each account used, to apply the monthly allowance. Anthropic processes the text under its commercial terms and does not use it to train its models.</li>
+    <li><b>Your own AI key.</b> The same text goes directly from your computer to the AI provider whose key you entered, under that provider's terms. Your key is stored encrypted on your computer (Keychain on Mac, Windows Data Protection on Windows).</li>
   </ul>
 
-  <h2>The AI provider you connect</h2>
-  <ul>
-    <li>SIMO uses an AI service to write summaries, answer questions about meetings and draft follow-ups. You connect your own account by pasting your own API key.</li>
-    <li>When SIMO writes notes or answers a question, it sends the relevant transcript text, your notes and the meeting title to that provider through your account. That provider's own terms and privacy policy apply to this processing.</li>
-    <li>Your API key is stored encrypted on your computer (Keychain on Mac, Windows Data Protection on Windows) and is sent only to that provider.</li>
-  </ul>
+  <h2>Your SIMO account</h2>
+  <p>If you create a SIMO account, we store your email address, your name if you give it, your plan, and your monthly AI usage (number of requests and amount of text, not the text itself). Accounts are hosted by Supabase. You can delete your account and its usage records from SIMO's settings at any time.</p>
+
+  <h2>Crash reports and usage counts</h2>
+  <p>To find and fix problems, SIMO sends crash reports and a few anonymous events (the app was opened, setup was finished, a meeting was started, a summary was written or failed, which AI option was chosen). These carry a random id for your installation, the app version and the operating system version. They never include meeting content, names, email addresses or anything you typed. You can turn this off in Settings › Privacy.</p>
 
   <h2>Calendar and call detection</h2>
-  <ul>
-    <li>On Mac, if you allow calendar access, SIMO reads meeting titles and attendee names on your computer to label meetings. This stays on your computer, apart from the title and attendee names included with the transcript when notes are written.</li>
-    <li>To notice calls, SIMO checks which apps are using the microphone. This check happens on your computer and nothing about it is sent anywhere.</li>
-  </ul>
+  <p>On Mac, if you allow calendar access, SIMO reads meeting titles and attendee names on your computer to label meetings. They are sent only as part of the meeting text in cloud mode. To notice calls, SIMO checks which apps are using the microphone. This happens on your computer and nothing about it is sent.</p>
 
   <h2>Other network use</h2>
+  <p>SIMO downloads its speech model (and, on Windows, its on-device AI model) from a public model host the first time it needs them, and checks GitHub for app updates. No personal data is sent with these. SIMO has no advertising and does not sell or share personal data.</p>
+
+  <h2>Who processes data</h2>
   <ul>
-    <li>The first time it runs, SIMO downloads its speech model from a public model host. No personal data is sent with this download.</li>
-    <li>SIMO has no analytics, advertising or tracking, and Streamline Studio runs no servers that receive your data.</li>
+    <li>Supabase: SIMO accounts, usage records, crash reports and usage counts.</li>
+    <li>Anthropic: writing summaries and answers in SIMO account mode.</li>
+    <li>GitHub: app downloads and update checks.</li>
   </ul>
 
   <h2>Children</h2>
@@ -74,7 +82,7 @@
   <p>If this policy changes, the new version will be posted on this page with a new date.</p>
 
   <h2>Contact</h2>
-  <p>Questions about privacy: Streamline Studio, through <a href="https://simo.marrin.app">simo.marrin.app</a>.</p>
+  <p>Questions about privacy, or a request to access or delete your data: Streamline Studio, through <a href="https://simo.marrin.app">simo.marrin.app</a>.</p>
 </main>
 </body>
 </html>

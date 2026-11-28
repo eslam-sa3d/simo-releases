@@ -39,6 +39,10 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Run the tests
+        shell: pwsh
+        run: dotnet test windows/Simo.Tests/Simo.Tests.csproj -c Release --nologo
+
       - name: Publish the app
         shell: pwsh
         run: |
@@ -87,23 +91,39 @@ jobs:
           persist-credentials: false
 
       - name: Build SIMO.app (Apple silicon)
+        env:
+          MAC_SIGNING_P12: ${{ secrets.MAC_SIGNING_P12 }}
+          MAC_SIGNING_PASSWORD: ${{ secrets.MAC_SIGNING_PASSWORD }}
         run: |
           brew install xcodegen
           xcodegen generate
           mkdir -p build
-          mkdir -p build
-          xcodebuild -project Simo.xcodeproj -scheme Simo -configuration Release \
+          # Use the exact package versions that were tested (Package.resolved in the source repo).
+          RESOLVED=Simo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          PIN=""
+          if [ -f Package.resolved ]; then
+            mkdir -p "$(dirname "$RESOLVED")" && cp Package.resolved "$RESOLVED"
+            PIN="-onlyUsePackageVersionsFromResolvedFile"
+          fi
+          xcodebuild -project Simo.xcodeproj -scheme Simo -configuration Release $PIN \
             -destination 'platform=macOS,arch=arm64' -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=0.1.${{ github.run_number }} \
             -skipPackagePluginValidation -skipMacroValidation \
             build > build/xcodebuild.log 2>&1 || { grep -E "error:" build/xcodebuild.log | head -40; tail -40 build/xcodebuild.log; exit 1; }
+          echo "::group::Package.resolved"; cat "$RESOLVED" 2>/dev/null || true; echo "::endgroup::"
           APP=build/dd/Build/Products/Release/SIMO.app
           # Sign with the same identity every build, so macOS keeps SIMO's permissions after updates.
           KC=$RUNNER_TEMP/simo.keychain-db
           security create-keychain -p ci "$KC"
           security set-keychain-settings "$KC"
           security unlock-keychain -p ci "$KC"
-          security import signing/simo-signing.p12 -k "$KC" -P simo-build -T /usr/bin/codesign
+          # The signing key comes from the MAC_SIGNING_P12 / MAC_SIGNING_PASSWORD secrets when they're set;
+          # until then from the private source repo.
+          P12=signing/simo-signing.p12; P12_PASS=simo-build
+          if [ -n "$MAC_SIGNING_P12" ]; then
+            P12=$RUNNER_TEMP/signing.p12; echo "$MAC_SIGNING_P12" | base64 --decode > "$P12"; P12_PASS="$MAC_SIGNING_PASSWORD"
+          fi
+          security import "$P12" -k "$KC" -P "$P12_PASS" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC" >/dev/null
           sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain signing/cert.pem
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
@@ -138,7 +158,8 @@ jobs:
 
   release:
     needs: [windows, mac]
-    if: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')) || inputs.publish }}
+    # "[release]" publishes to everyone; "[beta]" publishes a pre-release that the in-app updater ignores.
+    if: ${{ (github.event_name == 'push' && (contains(github.event.head_commit.message, '[release]') || contains(github.event.head_commit.message, '[beta]'))) || inputs.publish }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -146,12 +167,16 @@ jobs:
           path: out
           merge-multiple: true
 
+      - name: Checksums (the in-app updater refuses a download that doesn't match)
+        run: cd out && sha256sum SIMO.dmg SIMO-Setup.exe SIMO.msix > SHA256SUMS.txt && cat SHA256SUMS.txt
+
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.1.${{ github.run_number }}
-          name: SIMO 0.1.${{ github.run_number }}
-          make_latest: true
+          name: SIMO 0.1.${{ github.run_number }}${{ contains(github.event.head_commit.message, '[beta]') && ' beta' || '' }}
+          prerelease: ${{ contains(github.event.head_commit.message, '[beta]') }}
+          make_latest: ${{ !contains(github.event.head_commit.message, '[beta]') }}
           body: |
             **SIMO.dmg**: Mac with Apple silicon, macOS 14 or later. First time: see "How to open SIMO.txt" inside.
             **SIMO-Setup.exe**: Windows 10/11, 64-bit. If SmartScreen appears, choose More info › Run anyway.
@@ -160,3 +185,4 @@ jobs:
             out/SIMO.dmg
             out/SIMO-Setup.exe
             out/SIMO.msix
+            out/SHA256SUMS.txt
