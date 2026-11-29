@@ -1,0 +1,41 @@
+name: Move release tags
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/move-tags.yml"]
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Point each tag at the same build with the corrected author
+        run: |
+          git push -f origin d3aab480adcd046aeef77ce6761840eba0a1fd81:refs/tags/v0.1.13
+          git push -f origin 5f8787dee99f11d775810be78a940a492f451464:refs/tags/v0.1.14
+          git push -f origin 8e8fcf1c4edaa6237d648f0a0682dfe634ff8958:refs/tags/v0.1.15
+          git push -f origin a85ef05602dd18b2eed84874d1f96549ce90469a:refs/tags/v0.1.16
+          git push -f origin a4fd735d752559bdeb201fc8044c1a02c9336617:refs/tags/v0.1.17
+          git push -f origin 497c3ca424153f296f10fba5b5b6fbbc0ea0ca69:refs/tags/v0.1.18
+          git push -f origin 0888016339a02f87d6a588a35dfedec069562ad5:refs/tags/v0.1.2
+          git push -f origin 18133add3f1bea117901bfaa736204576e63b2ec:refs/tags/v0.1.21
+          git push -f origin 26f78ad3ba347261ea8e3e981691dbb0042351de:refs/tags/v0.1.22
+          git push -f origin 664f36cbf871e0cf6e65918f3f9577dc220db917:refs/tags/v0.1.23
+          git push -f origin 54b23e7bde644946b88e8ac4e8efa5ac37f2c658:refs/tags/v0.1.24
+          git push -f origin b54e3db295e02e52e626c50fe681c7781e398daf:refs/tags/v0.1.29
+          git push -f origin 9e460f90e4c0bc6f862f31a68d30e3a47974ed44:refs/tags/v0.1.31
+          git push -f origin 55db3698d9a1deb2bb0bea5583c197446d10dd72:refs/tags/v0.1.33
+          git push -f origin 29c91a4aab5d7ceb44b05715511e48310ddb6895:refs/tags/v0.1.35
+          git push -f origin 4bf84dac9e06a2da5da6d7b6731e2667e4c5b0ad:refs/tags/v0.1.36
+          git push -f origin 44185c9f8e2929eeb5b17bc643dcdcbbf0e68d66:refs/tags/v0.1.37
+          git push -f origin dd01e502dc9b383c8c1fd9cb05831f0c245c3a36:refs/tags/v0.1.39
+          git push -f origin 796d48896a2ab6e7b67fe599644a143b6b90e1d0:refs/tags/v0.1.40
+          git push -f origin 0239a0ce269c8caa7e014c79aeb638d4e6740605:refs/tags/v0.1.42
+          git push -f origin e2a510851aea1b61efe025770f43fc187cfe59a4:refs/tags/v0.1.44
+          git push -f origin 6e41993bfe48a839355bb6e75ef277e80a2b8ff7:refs/tags/v0.1.46
+          git push -f origin 1410c12a57f31b9e074c5933e462340e737941fe:refs/tags/v0.1.49
+          git push -f origin 65efba3ff648d226c79a1b431dedb912e2725ddf:refs/tags/v0.1.50
+          git push -f origin f602fddee88c7a07cc58d80860506663c963bc6b:refs/tags/v0.1.51
+          git push -f origin 1a0baa3a2b668b939d76f30a0c8c55020a3474ec:refs/tags/windows-v0.1.2
