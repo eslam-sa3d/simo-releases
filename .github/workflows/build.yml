@@ -55,6 +55,18 @@ jobs:
           $ai | ForEach-Object { Write-Host "AI runtime: $($_.FullName)" }
           if (-not $ai) { Write-Error "On-device AI runtime files are missing"; exit 1 }
 
+      - name: Build the portable app (SIMO-Portable.exe)
+        shell: pwsh
+        run: |
+          # One exe, nothing to install: everything unpacks to a temp folder on first run; data goes in "SIMO Data" beside it.
+          dotnet publish windows/Simo.Windows/Simo.Windows.csproj -c Release -r win-x64 --self-contained true `
+            -p:Version=$env:VERSION -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -o out/portable
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $exe = Get-ChildItem out/portable -Filter *.exe | Where-Object { $_.Name -notlike 'createdump*' } | Select-Object -First 1
+          Copy-Item $exe.FullName out/SIMO-Portable.exe
+          Write-Host ("Portable size: {0:N0} MB" -f ((Get-Item out/SIMO-Portable.exe).Length / 1MB))
+
       - name: Build the installer (SIMO-Setup.exe)
         shell: pwsh
         run: |
@@ -75,6 +87,7 @@ jobs:
           name: windows
           path: |
             out/SIMO-Setup.exe
+            out/SIMO-Portable.exe
             out/SIMO.msix
           if-no-files-found: error
 
@@ -168,7 +181,7 @@ jobs:
           merge-multiple: true
 
       - name: Checksums (the in-app updater refuses a download that doesn't match)
-        run: cd out && sha256sum SIMO.dmg SIMO-Setup.exe SIMO.msix > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: cd out && sha256sum SIMO.dmg SIMO-Setup.exe SIMO-Portable.exe SIMO.msix > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Publish the release
         uses: softprops/action-gh-release@v2
@@ -180,9 +193,11 @@ jobs:
           body: |
             **SIMO.dmg**: Mac with Apple silicon, macOS 14 or later. First time: see "How to open SIMO.txt" inside.
             **SIMO-Setup.exe**: Windows 10/11, 64-bit. If SmartScreen appears, choose More info › Run anyway.
+            **SIMO-Portable.exe**: Windows 10/11, 64-bit, no install. Put it in any folder and open it; your data is kept in a "SIMO Data" folder next to it. The first start takes a little longer.
             **SIMO.msix**: the Microsoft Store package.
           files: |
             out/SIMO.dmg
             out/SIMO-Setup.exe
+            out/SIMO-Portable.exe
             out/SIMO.msix
             out/SHA256SUMS.txt
