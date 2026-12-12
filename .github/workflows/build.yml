@@ -107,6 +107,8 @@ jobs:
         env:
           MAC_SIGNING_P12: ${{ secrets.MAC_SIGNING_P12 }}
           MAC_SIGNING_PASSWORD: ${{ secrets.MAC_SIGNING_PASSWORD }}
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
         run: |
           brew install xcodegen
           xcodegen generate
@@ -125,32 +127,54 @@ jobs:
             build > build/xcodebuild.log 2>&1 || { grep -E "error:" build/xcodebuild.log | head -40; tail -40 build/xcodebuild.log; exit 1; }
           echo "::group::Package.resolved"; cat "$RESOLVED" 2>/dev/null || true; echo "::endgroup::"
           APP=build/dd/Build/Products/Release/SIMO.app
-          # Sign with the same identity every build, so macOS keeps SIMO's permissions after updates.
+          # Signing. With the DEVELOPER_ID_P12 secret: Apple Developer ID, hardened runtime, then notarized
+          # in the next step, so the DMG opens with no warnings. Without it: the self-made "SIMO Build Signing"
+          # identity, and users open SIMO once with "Open Anyway".
           KC=$RUNNER_TEMP/simo.keychain-db
           security create-keychain -p ci "$KC"
           security set-keychain-settings "$KC"
           security unlock-keychain -p ci "$KC"
-          # The signing key comes from the MAC_SIGNING_P12 / MAC_SIGNING_PASSWORD secrets when they're set;
-          # until then from the private source repo.
-          P12=signing/simo-signing.p12; P12_PASS=simo-build
-          if [ -n "$MAC_SIGNING_P12" ]; then
-            P12=$RUNNER_TEMP/signing.p12; echo "$MAC_SIGNING_P12" | base64 --decode > "$P12"; P12_PASS="$MAC_SIGNING_PASSWORD"
-          fi
-          security import "$P12" -k "$KC" -P "$P12_PASS" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC" >/dev/null
-          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain signing/cert.pem
-          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           ENT=""; [ -f Simo/Simo.entitlements ] && ENT="--entitlements Simo/Simo.entitlements"
-          codesign --force --deep --timestamp=none --keychain "$KC" --sign "SIMO Build Signing" $ENT "$APP"
-          codesign -dvv "$APP" 2>&1 | grep -E "Authority|Identifier" || true
+          if [ -n "$DEVELOPER_ID_P12" ]; then
+            echo "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/devid.p12"
+            security import "$RUNNER_TEMP/devid.p12" -k "$KC" -P "$DEVELOPER_ID_PASSWORD" -T /usr/bin/codesign
+            rm -f "$RUNNER_TEMP/devid.p12"
+            security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC" >/dev/null
+            security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+            IDENTITY=$(security find-identity -v -p codesigning "$KC" | grep "Developer ID Application" | head -1 | awk '{print $2}')
+            [ -n "$IDENTITY" ] || { echo "No Developer ID Application identity in DEVELOPER_ID_P12"; exit 1; }
+            # Sign nested code first, then the app, each with a secure timestamp (required for notarization).
+            find "$APP/Contents" \( -name "*.dylib" -o -name "*.framework" -o -name "*.bundle" -o -name "*.xpc" \) -prune -print0 \
+              | xargs -0 -I{} codesign --force --options runtime --timestamp --keychain "$KC" --sign "$IDENTITY" {} || true
+            codesign --force --options runtime --timestamp --keychain "$KC" --sign "$IDENTITY" $ENT "$APP"
+            echo "SIGNED=developer-id" >> "$GITHUB_ENV"
+            echo "IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+            echo "KC=$KC" >> "$GITHUB_ENV"
+          else
+            # The signing key comes from the MAC_SIGNING_P12 / MAC_SIGNING_PASSWORD secrets when they're set;
+            # until then from the private source repo.
+            P12=signing/simo-signing.p12; P12_PASS=simo-build
+            if [ -n "$MAC_SIGNING_P12" ]; then
+              P12=$RUNNER_TEMP/signing.p12; echo "$MAC_SIGNING_P12" | base64 --decode > "$P12"; P12_PASS="$MAC_SIGNING_PASSWORD"
+            fi
+            security import "$P12" -k "$KC" -P "$P12_PASS" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC" >/dev/null
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain signing/cert.pem
+            security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+            codesign --force --deep --timestamp=none --keychain "$KC" --sign "SIMO Build Signing" $ENT "$APP"
+            echo "SIGNED=self" >> "$GITHUB_ENV"
+          fi
+          codesign -dvv "$APP" 2>&1 | grep -E "Authority|Identifier|Runtime" || true
           codesign --verify --deep --strict "$APP"
 
       - name: Make SIMO.dmg
         run: |
           mkdir -p build/dmg out
-          cp -R build/dd/Build/Products/Release/SIMO.app build/dmg/
-          ln -s /Applications build/dmg/Applications
-          cat > "build/dmg/How to open SIMO.txt" <<'TXT'
+          APP=build/dd/Build/Products/Release/SIMO.app
+          EXTRA=""
+          if [ "$SIGNED" != "developer-id" ]; then
+            EXTRA="build/dmg/How to open SIMO.txt"
+            cat > "$EXTRA" <<'TXT'
           How to open SIMO
 
           1. Drag SIMO into Applications.
@@ -160,8 +184,37 @@ jobs:
 
           Needs a Mac with Apple silicon (M1 or newer) and macOS 14 or later.
           TXT
-          sed -i '' 's/^          //' "build/dmg/How to open SIMO.txt"
-          hdiutil create -volname "SIMO" -srcfolder build/dmg -ov -format UDZO out/SIMO.dmg
+            sed -i '' 's/^          //' "$EXTRA"
+          fi
+          # The styled "Install SIMO, drag to Applications" window, when the app source has it.
+          if [ -x scripts/make-dmg.sh ] && scripts/make-dmg.sh "$APP" out/SIMO.dmg ${EXTRA:+"$EXTRA"}; then
+            echo "Made the styled DMG"
+          else
+            echo "Falling back to a plain DMG"
+            cp -R "$APP" build/dmg/
+            ln -sf /Applications build/dmg/Applications
+            hdiutil create -volname "SIMO" -srcfolder build/dmg -ov -format UDZO out/SIMO.dmg
+          fi
+
+      - name: Notarize SIMO.dmg
+        if: env.SIGNED == 'developer-id'
+        env:
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          codesign --force --timestamp --keychain "$KC" --sign "$IDENTITY" out/SIMO.dmg
+          if [ -z "$NOTARY_KEY_P8" ]; then
+            echo "::warning::Signed with Developer ID but not notarized: add the NOTARY_KEY_P8, NOTARY_KEY_ID and NOTARY_ISSUER_ID secrets."
+            exit 0
+          fi
+          echo "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool submit out/SIMO.dmg --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m --output-format json | tee "$RUNNER_TEMP/notary.json"
+          rm -f "$RUNNER_TEMP/notary.p8"
+          grep -q '"status" *: *"Accepted"' "$RUNNER_TEMP/notary.json" || { echo "Apple did not accept SIMO for notarization"; exit 1; }
+          xcrun stapler staple out/SIMO.dmg
+          spctl --assess --type open --context context:primary-signature --verbose=2 out/SIMO.dmg
 
       - uses: actions/upload-artifact@v4
         with:
@@ -191,7 +244,7 @@ jobs:
           prerelease: ${{ contains(github.event.head_commit.message, '[beta]') }}
           make_latest: ${{ !contains(github.event.head_commit.message, '[beta]') }}
           body: |
-            **SIMO.dmg**: Mac with Apple silicon, macOS 14 or later. First time: see "How to open SIMO.txt" inside.
+            **SIMO.dmg**: Mac with Apple silicon, macOS 14 or later. Open it and drag SIMO to Applications.
             **SIMO-Setup.exe**: Windows 10/11, 64-bit. If SmartScreen appears, choose More info › Run anyway.
             **SIMO-Portable.exe**: Windows 10/11, 64-bit, no install. Put it in any folder and open it; your data is kept in a "SIMO Data" folder next to it. The first start takes a little longer.
             **SIMO.msix**: the Microsoft Store package.
