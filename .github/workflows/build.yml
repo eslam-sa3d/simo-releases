@@ -139,6 +139,9 @@ jobs:
             echo "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/devid.p12"
             security import "$RUNNER_TEMP/devid.p12" -k "$KC" -P "$DEVELOPER_ID_PASSWORD" -T /usr/bin/codesign
             rm -f "$RUNNER_TEMP/devid.p12"
+            # Apple's Developer ID G2 intermediate, so codesign can build the full chain.
+            curl -fsSL -o "$RUNNER_TEMP/g2.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer \
+              && security import "$RUNNER_TEMP/g2.cer" -k "$KC" || echo "Could not add the Developer ID G2 intermediate"
             security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC" >/dev/null
             security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
             IDENTITY=$(security find-identity -v -p codesigning "$KC" | grep "Developer ID Application" | head -1 | awk '{print $2}')
