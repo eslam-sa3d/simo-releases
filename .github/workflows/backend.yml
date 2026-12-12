@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths: ["backend.txt"]
   workflow_dispatch:
+  schedule:
+    # Apple accepts a Sign in with Apple secret for at most 6 months: make a fresh one every month.
+    - cron: "17 3 1 * *"
 
 jobs:
   deploy:
@@ -46,6 +49,33 @@ jobs:
             --data '{"mailer_autoconfirm": true, "site_url": "https://simo.marrin.app", "uri_allow_list": "https://simo.marrin.app/**,simo://auth-callback,http://127.0.0.1:*/callback"}')
           echo "HTTP $code"; head -c 300 /tmp/a.json; echo
           [ "$code" -lt 300 ] || echo "::warning::Couldn't change auth settings with this token"
+
+      - name: Sign in with Apple
+        env:
+          APPLE_SIGNIN_KEY_P8: ${{ secrets.APPLE_SIGNIN_KEY_P8 }}
+          APPLE_TEAM_ID: KB82LV4HG6
+          APPLE_KEY_ID: L9SY8GZWHX
+          APPLE_SERVICES_ID: com.streamlinestudio.simo.signin
+        run: |
+          [ -n "$APPLE_SIGNIN_KEY_P8" ] || { echo "No APPLE_SIGNIN_KEY_P8 secret: skipping"; exit 0; }
+          SECRET=$(node -e '
+            const { createPrivateKey, sign } = require("crypto");
+            const b = (x) => Buffer.from(x).toString("base64url");
+            const now = Math.floor(Date.now() / 1000);
+            const h = b(JSON.stringify({ alg: "ES256", kid: process.env.APPLE_KEY_ID, typ: "JWT" }));
+            const p = b(JSON.stringify({ iss: process.env.APPLE_TEAM_ID, iat: now, exp: now + 180 * 86400 - 60,
+              aud: "https://appleid.apple.com", sub: process.env.APPLE_SERVICES_ID }));
+            const key = createPrivateKey(Buffer.from(process.env.APPLE_SIGNIN_KEY_P8, "base64").toString("utf8"));
+            const s = sign("sha256", Buffer.from(h + "." + p), { key, dsaEncoding: "ieee-p1363" });
+            process.stdout.write(h + "." + p + "." + b(s));')
+          echo "::add-mask::$SECRET"
+          jq -n --arg s "$SECRET" --arg c "$APPLE_SERVICES_ID,com.streamlinestudio.simo" \
+            '{external_apple_enabled: true, external_apple_client_id: $c, external_apple_secret: $s}' > /tmp/apple.json
+          code=$(curl -sS -o /tmp/ap.json -w "%{http_code}" -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/apple.json)
+          rm -f /tmp/apple.json
+          echo "HTTP $code"
+          [ "$code" -lt 300 ] || { head -c 300 /tmp/ap.json; echo; exit 1; }
 
       - name: Deploy the functions
         working-directory: backend
