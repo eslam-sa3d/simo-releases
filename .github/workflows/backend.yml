@@ -75,7 +75,7 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/apple.json)
           rm -f /tmp/apple.json
           echo "HTTP $code"
-          [ "$code" -lt 300 ] || { head -c 300 /tmp/ap.json; echo; exit 1; }
+          [ "$code" -lt 300 ] || { head -c 300 /tmp/ap.json; echo; echo "::warning::Couldn't update Sign in with Apple with this token (it needs the auth_config_write permission). Paste the secret in Supabase instead."; }
 
       - name: Deploy the functions
         working-directory: backend
